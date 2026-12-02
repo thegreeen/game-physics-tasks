@@ -14,4 +14,7 @@ class Scene1 : public Scene
 
     glm::mat3 calc_inverse_inertia_body(float mass, const glm::vec3 &scale);
     glm::mat3 calc_inverse_inertia_world(RigidbodyBox &box);
+    glm::vec3 get_world_point(const RigidbodyBox &box, const glm::vec3 &point_local);
+    glm::vec3 get_point_velocity_world(const RigidbodyBox &box, glm::vec3 &point_world);
+
 };

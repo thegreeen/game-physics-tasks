@@ -18,11 +18,6 @@ namespace {
 }
 
 void Scene1::init(){
-    //random point
-    const glm::vec3 point_initial_world(-0.3f, -0.5f, -0.25f);
-    const glm::mat3 R0 = glm::mat3_cast(box.orientation);
-    const glm::vec3 point_local = glm::transpose(R0) * (point_initial_world - box.center_mass);
-
     box.center_mass = glm::vec3(0.f);
     box.scale = glm::vec3(1.f, 0.6f, 0.5);
     box.mass = 2.f;
@@ -37,7 +32,18 @@ void Scene1::init(){
     std::cout << "Inverse Inertia body: " << glm::to_string(box.inverse_intertia) << std::endl;
     std::cout << "Inverse Inertia world: " << glm::to_string(calc_inverse_inertia_world(box)) << std::endl; //I_world^-1
 
+
+    //random point
+    glm::vec3 rpoint_initial_world(-0.3f, -0.5f, -0.25f);
+    glm::mat3 R0 = glm::mat3_cast(box.orientation);
+    glm::vec3 rpoint_local = glm::transpose(R0) * (rpoint_initial_world - box.center_mass);
     eulerStep(dt);
+    glm::vec3 rpoint_world = get_world_point(box, rpoint_local);
+    glm::vec3 rpoint_velocity = get_point_velocity_world(box, rpoint_world);
+
+    std::cout << "Point position: " << glm::to_string(rpoint_world) << '\n';
+    std::cout << "Point velocity: " << glm::to_string(rpoint_velocity) << '\n';
+
     printBox(box);
 }
 
@@ -82,6 +88,17 @@ glm::mat3 Scene1::calc_inverse_inertia_world(RigidbodyBox &box)
     //R(I_0^-1)R^T
     glm::mat3 R = glm::mat3_cast(box.orientation);
     return R * box.inverse_intertia * glm::transpose(R);
+}
+
+glm::vec3 Scene1::get_world_point(const RigidbodyBox &box, const glm::vec3 &point_local)
+{
+    return (box.orientation * point_local) + box.center_mass;
+}
+
+glm::vec3 Scene1::get_point_velocity_world(const RigidbodyBox &box, glm::vec3 &point_world)
+{
+    glm::vec3 r = point_world - box.center_mass;
+    return box.linear_velocity + glm::cross(box.angular_velocity, r);
 }
 
 void Scene1::onDraw(Renderer &renderer){
