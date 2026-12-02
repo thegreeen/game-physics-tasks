@@ -1,14 +1,14 @@
 #pragma once
 #include <glm/glm.hpp>
-struct MassPoint{
-    glm::vec3  position;
-    glm::vec3 velocity;
-    float mass;
-};
+#include <glm/gtc/quaternion.hpp>
 
-struct Spring{
-    float k;
-    float L;
-    int p0;
-    int p1;
+struct RigidbodyBox{
+    glm::vec3 center_mass;
+    glm::vec3 scale;
+    glm::vec3 linear_velocity;
+    glm::vec3 angular_velocity;
+    float mass;
+    glm::quat orientation{1.f, 0.f, 0.f, 0.f}; //q
+    glm::vec3 angular_momentum; //L (world)
+    glm::mat3 inverse_intertia; //I_0^-1
 };

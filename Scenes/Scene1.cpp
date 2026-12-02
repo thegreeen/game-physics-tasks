@@ -4,97 +4,84 @@
 #include "glm/gtx/string_cast.hpp"
 
 namespace {
-    void printPoint(const MassPoint &point){
-        std::cout << "position: " << glm::to_string(point.position) << std::endl;
-        std::cout << "velocity: " << glm::to_string(point.velocity) << std::endl;
+    void printBox(const RigidbodyBox& box){
+        std::cout << "position: " << glm::to_string(box.center_mass) << std::endl;
+        std::cout << "linear velocity: " << glm::to_string(box.linear_velocity) << std::endl;
+        std::cout << "angular velocity: " << glm::to_string(box.angular_velocity) << std::endl;
+        std::cout << "angular momentum: " << glm::to_string(box.angular_momentum) << std::endl;
+        std::cout << "orientation: " << glm::to_string(box.orientation) << std::endl;
     }
 
-    glm::vec3 hooke(float len, float k, float L, const glm::vec3 &d){
-        return (-1) * k * (len - L) * (d/len);
-    }
+    float dt = 2;
+    glm::vec3 force_world(1.f,1.f,0);
+    glm::vec3 p_push(0.3f, 0.5f, 0.25f);
 }
 
 void Scene1::init(){
-    //setup vars
-    points = {
-        {{0.f, 0.f, 0.f}, {-1.f, 0.f, 0.f}, 10.f},
-        {{0.f, 2.f, 0.f}, {1.f, 0.f, 0.f}, 10.f}
-    };
-    springs = {{40.f, 1.f, 0, 1}};
+    //random point
+    const glm::vec3 point_initial_world(-0.3f, -0.5f, -0.25f);
+    const glm::mat3 R0 = glm::mat3_cast(box.orientation);
+    const glm::vec3 point_local = glm::transpose(R0) * (point_initial_world - box.center_mass);
 
-    //print default
-    std::cout << "Initial Values:" << std::endl;
-    std::cout << std::endl;
+    box.center_mass = glm::vec3(0.f);
+    box.scale = glm::vec3(1.f, 0.6f, 0.5);
+    box.mass = 2.f;
+    box.orientation = glm::angleAxis(
+        glm::radians(90.f), glm::vec3(0.f,0.f,1.f)
+    );
+    box.linear_velocity = glm::vec3(0.f);
+    box.angular_velocity = glm::vec3(0.f);
+    box.angular_momentum = glm::vec3(0.f);
 
-    std::cout << "Masspoint 0" << std::endl;
-    printPoint(points[0]);
-    std::cout << "Masspoint 1" << std::endl;
-    printPoint(points[1]);
-    std::cout << std::endl;
+    box.inverse_intertia = calc_inverse_inertia_body(box.mass, box.scale);
+    std::cout << "Inverse Inertia body: " << glm::to_string(box.inverse_intertia) << std::endl;
+    std::cout << "Inverse Inertia world: " << glm::to_string(calc_inverse_inertia_world(box)) << std::endl; //I_world^-1
 
-    auto backupPoints = points;
-
-
-    const float dt = 0.1f;
     eulerStep(dt);
-
-    //print euler
-    std::cout << "After 0.1s using Euler Method:" << std::endl;
-    std::cout << "Masspoint 0" << std::endl;
-    printPoint(points[0]);
-    std::cout << "Masspoint 1" << std::endl;
-    printPoint(points[1]);
-
-    points = backupPoints;
-    midPointStep(dt);
-
-    //print midpoint
-    std::cout << "After 0.1s using Midpoint Method:" << std::endl;
-    std::cout << "Masspoint 0" << std::endl;
-    printPoint(points[0]);
-    std::cout << "Masspoint 1" << std::endl;
-    printPoint(points[1]);
-
+    printBox(box);
 }
 
 void Scene1::eulerStep(float dt){
-    auto accels = calcAccel(points);
-    for(size_t i = 0; i < points.size(); i++){
-        points[i].position += dt*points[i].velocity;
-        points[i].velocity += dt*accels[i];
-    }
+    glm::vec3 r = p_push - box.center_mass;
+    //tau = r x F
+    glm::vec3 torque = glm::cross(r, force_world);
+    std::cout << "Torque: " << glm::to_string(torque) << std::endl;
+
+    glm::quat omega_quaternion(0.f, box.angular_velocity);
+    glm::quat omega_d = (omega_quaternion * box.orientation) * 0.5f;
+    box.orientation = glm::normalize(box.orientation + omega_d * dt); //IMPORTANT
+
+    //L_1
+    box.angular_momentum += torque * dt;
+    //omega_1 I_world^-1 L_1
+    box.angular_velocity = calc_inverse_inertia_world(box) * box.angular_momentum;
+
+
+    box.center_mass += dt * box.linear_velocity;
+    box.linear_velocity += dt * (force_world / box.mass);
 }
 
-void Scene1::midPointStep(float dt){
-    auto initAccels = calcAccel(points);
-    auto halfPoints = points;
-
-    //halfPoints
-    for(size_t i = 0; i < halfPoints.size(); i++){
-        halfPoints[i].position += (dt/2) * points[i].velocity;
-        halfPoints[i].velocity += (dt/2) * initAccels[i];
-    }
-    auto halfAcc = calcAccel(halfPoints);
-
-    for(size_t i = 0; i < points.size(); i++){
-        points[i].position += dt*halfPoints[i].velocity;
-        points[i].velocity += dt*halfAcc[i];
-    }
-}
-
-std::vector<glm::vec3> Scene1::calcAccel(std::vector<MassPoint> &state) const
+glm::mat3 Scene1::calc_inverse_inertia_body(float mass, const glm::vec3 &scale)
 {
-    std::vector<glm::vec3> accels(state.size(), glm::vec3(0.f));
-    for(auto& spring : springs){
-        auto i = spring.p0; auto j = spring.p1; //poits of the spring
-        const glm::vec3 d = state[i].position - state[j].position; //dir
-        const float len = glm::length(d);
+    const float a = scale.x;
+    const float b = scale.y;
+    const float c = scale.z;
 
-        const glm::vec3 f = hooke(len, spring.k, spring.L, d);
-        accels[i] += f / state[i].mass;
-        accels[j] -= f / state[j].mass;
-    }
-    return accels;
+    const float Ixx = (mass / 12.f) * (b*b + c*c);
+    const float Iyy = (mass / 12.f) * (a*a + c*c);
+    const float Izz = (mass / 12.f) * (a*a + b*b);
+    glm::mat3 inverse_inertia(0.f);
+    inverse_inertia[0][0] = 1.f/Ixx;
+    inverse_inertia[1][1] = 1.f/Iyy;
+    inverse_inertia[2][2] = 1.f/Izz;
+    return inverse_inertia;
+}
+
+glm::mat3 Scene1::calc_inverse_inertia_world(RigidbodyBox &box)
+{
+    //R(I_0^-1)R^T
+    glm::mat3 R = glm::mat3_cast(box.orientation);
+    return R * box.inverse_intertia * glm::transpose(R);
 }
 
 void Scene1::onDraw(Renderer &renderer){

@@ -1,4 +1,5 @@
 #include "Scene.h"
+#include "Types.h"
 
 class Scene1 : public Scene
 {
@@ -8,9 +9,9 @@ class Scene1 : public Scene
     virtual void init() override;
 
     void eulerStep(float dt);
-    void midPointStep(float dt);
-    std::vector<glm::vec3> calcAccel(std::vector<MassPoint>& state) const;
 
-    std::vector<MassPoint> points;
-    std::vector<Spring> springs;
+    RigidbodyBox box;
+
+    glm::mat3 calc_inverse_inertia_body(float mass, const glm::vec3 &scale);
+    glm::mat3 calc_inverse_inertia_world(RigidbodyBox &box);
 };
