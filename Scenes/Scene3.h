@@ -8,7 +8,7 @@ class Scene3 : public Scene
     virtual void onGUI() override;
     virtual void init() override;
 
-    void eulerStep(float dt);
+    void eulerStep(float dt, glm::vec3 force_world, glm::vec3 torque_world);
 
     RigidbodyBox box;
 
