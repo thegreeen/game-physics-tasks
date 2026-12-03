@@ -14,6 +14,8 @@ namespace {
 
     float dt = 0.01f;
     glm::vec3 p_push(0.3f, 0.5f, 0.25f);
+
+    bool cam_follow_box = false;
 }
 
 void Scene2::init(){
@@ -85,6 +87,27 @@ glm::vec3 Scene2::get_point_velocity_world(const RigidbodyBox &box, glm::vec3 &p
 
 void Scene2::onDraw(Renderer &renderer){
     renderer.drawCube(box.center_mass, box.orientation, box.scale);
+
+    const glm::mat4 world_from_view = glm::inverse(renderer.camera.viewMatrix);
+    const glm::vec3 camera_world(world_from_view[3]);
+
+    const float center_x = std::floor(camera_world.x);
+    const float center_y = std::floor(camera_world.y);
+    const int half_extent = 100;
+    const float extent = static_cast<float>(half_extent);
+
+    for (int i = -half_extent; i <= half_extent; ++i) {
+        const float x = center_x + static_cast<float>(i);
+        const float y = center_y + static_cast<float>(i);
+
+        renderer.drawLine(glm::vec3(x, center_y - extent, -0.5f),
+                      glm::vec3(x, center_y + extent, -0.5f),
+                      glm::vec4(1));
+
+        renderer.drawLine(glm::vec3(center_x - extent, y, -0.5f),
+                      glm::vec3(center_x + extent, y, -0.5f),
+                      glm::vec4(1));
+    }
 }
 
 void Scene2::simulateStep(){
@@ -99,4 +122,12 @@ void Scene2::simulateStep(){
 
 void Scene2::onGUI(){
     ImGui::SliderFloat("Delta t", &dt, 0.0001f, 0.02f);
+    ImGui::Checkbox("Follow Box", &cam_follow_box);
+
+    if(cam_follow_box){
+        glm::vec3 offset(8.0f, -8.0f, 5.0f);
+        glm::vec3 target = box.center_mass;
+        Renderer::camera.position = target + offset;
+        Renderer::camera.lookAt(target);
+    }
 }
