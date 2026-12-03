@@ -14,7 +14,7 @@ namespace {
 
     float dt = 0.01f;
     glm::vec3 p_push(0.3f, 0.5f, 0.25f);
-
+    glm::vec3 force_world(1.f, 1.f, 0.f);
     bool cam_follow_box = false;
 }
 
@@ -32,7 +32,7 @@ void Scene2::init(){
     box.inverse_intertia = calc_inverse_inertia_body(box.mass, box.scale);
 }
 
-void Scene2::eulerStep(float dt, glm::vec3 force_world, glm::vec3 torque_world){
+void Scene2::eulerStep(float dt, glm::vec3 force_world){
     glm::vec3 r = p_push - box.center_mass;
     //tau = r x F
     glm::vec3 torque = glm::cross(r, force_world);
@@ -111,13 +111,11 @@ void Scene2::onDraw(Renderer &renderer){
 }
 
 void Scene2::simulateStep(){
-    glm::vec3 force_world(1.f, 1.f, 0.f);
     const glm::vec3 r = p_push - box.center_mass;
-    const glm::vec3 torque_world = glm::cross(r, force_world);
     if (ImGui::IsKeyDown(ImGuiKey_Space)) {
         force_world.z += 10.f;
     }
-    eulerStep(dt, force_world, torque_world);
+    eulerStep(dt, force_world);
 }
 
 void Scene2::onGUI(){
